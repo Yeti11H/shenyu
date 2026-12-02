@@ -55,6 +55,16 @@ public final class GraphValidator {
 
     private static final int MAX_ENUMERATED_PATHS = 100000;
 
+    private static final String QUOTE = "'";
+
+    private static final String GRAPH_PREFIX = "graph '";
+
+    private static final String CHOICE_NODE_PREFIX = "CHOICE node '";
+
+    private static final String PLUGIN_NODE_PREFIX = "PLUGIN node '";
+
+    private static final String HAS = "' has ";
+
     private final GraphLimits limits;
 
     private final Set<String> installedPlugins;
@@ -155,11 +165,11 @@ public final class GraphValidator {
                 continue;
             }
             if (byId.containsKey(node.getNodeId())) {
-                violations.add("duplicate nodeId '" + node.getNodeId() + "'");
+                violations.add("duplicate nodeId '" + node.getNodeId() + QUOTE);
                 continue;
             }
             if (!GraphNodeTypeEnum.isValidName(node.getType())) {
-                violations.add("node '" + node.getNodeId() + "' has unknown type '" + node.getType() + "'");
+                violations.add("node '" + node.getNodeId() + "' has unknown type '" + node.getType() + QUOTE);
             }
             byId.put(node.getNodeId(), node);
         }
@@ -168,7 +178,7 @@ public final class GraphValidator {
 
     private void validateLimits(final GraphData graph, final Map<String, GraphNodeData> byId, final List<String> violations) {
         if (byId.size() > limits.getMaxNodes()) {
-            violations.add("graph '" + graph.getGraphId() + "' has " + byId.size() + " nodes, exceeding max " + limits.getMaxNodes());
+            violations.add(GRAPH_PREFIX + graph.getGraphId() + HAS + byId.size() + " nodes, exceeding max " + limits.getMaxNodes());
         }
         for (GraphNodeData node : byId.values()) {
             if (!GraphTopology.isChoice(node)) {
@@ -176,7 +186,7 @@ public final class GraphValidator {
             }
             final int branches = Objects.isNull(node.getConditions()) ? 0 : node.getConditions().size();
             if (branches > limits.getMaxOutDegree()) {
-                violations.add("CHOICE node '" + node.getNodeId() + "' has " + branches + " branches, exceeding max out-degree " + limits.getMaxOutDegree());
+                violations.add(CHOICE_NODE_PREFIX + node.getNodeId() + HAS + branches + " branches, exceeding max out-degree " + limits.getMaxOutDegree());
             }
             validateBranchConditionCount(node, violations);
         }
@@ -192,7 +202,7 @@ public final class GraphValidator {
             }
             final int conditions = Objects.isNull(branch.getConditions()) ? 0 : branch.getConditions().size();
             if (conditions > limits.getMaxConditionsPerBranch()) {
-                violations.add("branch to '" + branch.getTarget() + "' on CHOICE node '" + node.getNodeId() + "' has "
+                violations.add("branch to '" + branch.getTarget() + "' on " + CHOICE_NODE_PREFIX + node.getNodeId() + HAS
                         + conditions + " conditions, exceeding max " + limits.getMaxConditionsPerBranch());
             }
         }
@@ -212,22 +222,22 @@ public final class GraphValidator {
 
     private void validatePluginNode(final GraphNodeData node, final List<String> violations) {
         if (GraphTopology.isBlank(node.getPluginName())) {
-            violations.add("PLUGIN node '" + node.getNodeId() + "' must bind a pluginName");
+            violations.add(PLUGIN_NODE_PREFIX + node.getNodeId() + "' must bind a pluginName");
         } else if (!installedPlugins.contains(node.getPluginName())) {
-            violations.add((node.isRequired() ? "required " : "") + "PLUGIN node '" + node.getNodeId()
+            violations.add((node.isRequired() ? "required " : "") + PLUGIN_NODE_PREFIX + node.getNodeId()
                     + "' binds plugin '" + node.getPluginName() + "' which is not installed (fail closed)");
         }
         if (GraphTopology.isBlank(node.getNext())) {
-            violations.add("PLUGIN node '" + node.getNodeId() + "' must have exactly one successor 'next'");
+            violations.add(PLUGIN_NODE_PREFIX + node.getNodeId() + "' must have exactly one successor 'next'");
         }
     }
 
     private void validateChoiceNode(final GraphNodeData node, final List<String> violations) {
         if (Objects.isNull(node.getConditions()) || node.getConditions().isEmpty()) {
-            violations.add("CHOICE node '" + node.getNodeId() + "' must declare at least one branch");
+            violations.add(CHOICE_NODE_PREFIX + node.getNodeId() + "' must declare at least one branch");
         }
         if (GraphTopology.isBlank(node.getDefaultTarget())) {
-            violations.add("CHOICE node '" + node.getNodeId() + "' must declare a defaultTarget (selection must be total)");
+            violations.add(CHOICE_NODE_PREFIX + node.getNodeId() + "' must declare a defaultTarget (selection must be total)");
         }
     }
 
@@ -248,7 +258,7 @@ public final class GraphValidator {
             final Set<GraphBranchData> seen = new HashSet<>();
             for (GraphBranchData branch : node.getConditions()) {
                 if (Objects.nonNull(branch) && !seen.add(branch)) {
-                    violations.add("CHOICE node '" + node.getNodeId() + "' declares a duplicate branch to '"
+                    violations.add(CHOICE_NODE_PREFIX + node.getNodeId() + "' declares a duplicate branch to '"
                             + branch.getTarget() + "' (ambiguous authoring)");
                 }
             }
@@ -263,7 +273,7 @@ public final class GraphValidator {
         }
         for (GraphNodeData node : byId.values()) {
             if (GraphTopology.isPlugin(node) && !GraphTopology.isBlank(node.getNext()) && !byId.containsKey(node.getNext())) {
-                violations.add("PLUGIN node '" + node.getNodeId() + "' successor 'next' -> unknown node '" + node.getNext() + "'");
+                violations.add(PLUGIN_NODE_PREFIX + node.getNodeId() + "' successor 'next' -> unknown node '" + node.getNext() + QUOTE);
                 ok = false;
             }
             if (GraphTopology.isChoice(node)) {
@@ -279,13 +289,13 @@ public final class GraphValidator {
             for (GraphBranchData branch : node.getConditions()) {
                 if (Objects.isNull(branch) || GraphTopology.isBlank(branch.getTarget()) || !byId.containsKey(branch.getTarget())) {
                     final String target = Objects.isNull(branch) ? null : branch.getTarget();
-                    violations.add("CHOICE node '" + node.getNodeId() + "' branch target '" + target + "' -> unknown node");
+                    violations.add(CHOICE_NODE_PREFIX + node.getNodeId() + "' branch target '" + target + "' -> unknown node");
                     ok = false;
                 }
             }
         }
         if (!GraphTopology.isBlank(node.getDefaultTarget()) && !byId.containsKey(node.getDefaultTarget())) {
-            violations.add("CHOICE node '" + node.getNodeId() + "' defaultTarget '" + node.getDefaultTarget() + "' -> unknown node");
+            violations.add(CHOICE_NODE_PREFIX + node.getNodeId() + "' defaultTarget '" + node.getDefaultTarget() + "' -> unknown node");
             ok = false;
         }
         return ok;
@@ -297,7 +307,7 @@ public final class GraphValidator {
         boolean acyclic = true;
         for (String start : byId.keySet()) {
             if (!visited.contains(start) && hasCycle(start, byId, visited, onStack)) {
-                violations.add("graph '" + graph.getGraphId() + "' contains a cycle reachable from node '" + start + "'");
+                violations.add(GRAPH_PREFIX + graph.getGraphId() + "' contains a cycle reachable from node '" + start + QUOTE);
                 acyclic = false;
             }
         }
@@ -343,65 +353,73 @@ public final class GraphValidator {
         }
         for (String nodeId : byId.keySet()) {
             if (!reachable.contains(nodeId)) {
-                violations.add("node '" + nodeId + "' is not reachable from entryNodeId '" + graph.getEntryNodeId() + "'");
+                violations.add("node '" + nodeId + "' is not reachable from entryNodeId '" + graph.getEntryNodeId() + QUOTE);
             }
         }
     }
 
     private void validatePaths(final GraphData graph, final Map<String, GraphNodeData> byId, final List<String> violations) {
-        final int[] pathCount = {0};
-        final boolean[] overflow = {false};
-        walkPaths(graph, graph.getEntryNodeId(), byId, new ArrayList<>(), new ArrayList<>(), pathCount, overflow, violations);
-        if (pathCount[0] == 0) {
-            violations.add("graph '" + graph.getGraphId() + "' has no path terminating at an END node");
+        final PathWalk walk = new PathWalk();
+        walkPaths(graph, graph.getEntryNodeId(), byId, walk, violations);
+        if (walk.pathCount == 0) {
+            violations.add(GRAPH_PREFIX + graph.getGraphId() + "' has no path terminating at an END node");
         }
-        if (overflow[0]) {
-            violations.add("graph '" + graph.getGraphId() + "' exceeds the maximum enumerable path count " + MAX_ENUMERATED_PATHS);
+        if (walk.overflow) {
+            violations.add(GRAPH_PREFIX + graph.getGraphId() + "' exceeds the maximum enumerable path count " + MAX_ENUMERATED_PATHS);
         }
     }
 
     private void walkPaths(final GraphData graph, final String nodeId, final Map<String, GraphNodeData> byId,
-                           final List<String> path, final List<String> plugins, final int[] pathCount,
-                           final boolean[] overflow, final List<String> violations) {
-        if (overflow[0] || pathCount[0] > MAX_ENUMERATED_PATHS) {
-            overflow[0] = true;
+                           final PathWalk walk, final List<String> violations) {
+        if (walk.overflow || walk.pathCount > MAX_ENUMERATED_PATHS) {
+            walk.overflow = true;
             return;
         }
         final GraphNodeData node = byId.get(nodeId);
         if (Objects.isNull(node)) {
             return;
         }
-        path.add(nodeId);
+        walk.path.add(nodeId);
         final boolean tracksPlugin = GraphTopology.isPlugin(node) && !GraphTopology.isBlank(node.getPluginName());
         if (tracksPlugin) {
-            plugins.add(node.getPluginName());
+            walk.plugins.add(node.getPluginName());
         }
         if (GraphTopology.isEnd(node)) {
-            checkPath(graph, path, plugins, pathCount, violations);
+            checkPath(graph, walk, violations);
         } else {
             for (String next : GraphTopology.successorsOf(node)) {
-                walkPaths(graph, next, byId, path, plugins, pathCount, overflow, violations);
+                walkPaths(graph, next, byId, walk, violations);
             }
         }
-        path.remove(path.size() - 1);
+        walk.path.remove(walk.path.size() - 1);
         if (tracksPlugin) {
-            plugins.remove(plugins.size() - 1);
+            walk.plugins.remove(walk.plugins.size() - 1);
         }
     }
 
-    private void checkPath(final GraphData graph, final List<String> path, final List<String> plugins,
-                           final int[] pathCount, final List<String> violations) {
-        pathCount[0] = pathCount[0] + 1;
-        if (path.size() > limits.getMaxPathLength()) {
-            violations.add("graph '" + graph.getGraphId() + "' has a path of length " + path.size()
-                    + " exceeding max " + limits.getMaxPathLength() + ": " + path);
+    private void checkPath(final GraphData graph, final PathWalk walk, final List<String> violations) {
+        walk.pathCount++;
+        if (walk.path.size() > limits.getMaxPathLength()) {
+            violations.add(GRAPH_PREFIX + graph.getGraphId() + "' has a path of length " + walk.path.size()
+                    + " exceeding max " + limits.getMaxPathLength() + ": " + walk.path);
         }
         final Set<String> seen = new HashSet<>();
-        for (String pluginName : plugins) {
+        for (String pluginName : walk.plugins) {
             if (!seen.add(pluginName)) {
-                violations.add("graph '" + graph.getGraphId() + "' path " + path + " executes plugin '"
+                violations.add(GRAPH_PREFIX + graph.getGraphId() + "' path " + walk.path + " executes plugin '"
                         + pluginName + "' more than once");
             }
         }
+    }
+
+    private static final class PathWalk {
+
+        private final List<String> path = new ArrayList<>();
+
+        private final List<String> plugins = new ArrayList<>();
+
+        private int pathCount;
+
+        private boolean overflow;
     }
 }

@@ -88,13 +88,16 @@ public final class PluginExecutionDispatcher {
             }
             BoundGraphPlan plan = plans.get();
             if (Objects.isNull(plan) || !namespaceId.equals(plan.getNamespaceId()) || !graphId.equals(plan.getGraphId())
-                    || (Objects.nonNull(plan.getDeploymentBinding()) && !plan.getDeploymentBinding().isBlank()
-                    && !plan.getDeploymentBinding().equals(deploymentBinding))) {
+                    || !matchesDeployment(plan.getDeploymentBinding())) {
                 return Mono.error(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Graph plan is not ready for this deployment"));
             }
             return executor.execute(plan, exchange);
         } catch (RuntimeException ex) {
             return Mono.error(ex);
         }
+    }
+
+    private boolean matchesDeployment(final String binding) {
+        return Objects.isNull(binding) || binding.isBlank() || binding.equals(deploymentBinding);
     }
 }

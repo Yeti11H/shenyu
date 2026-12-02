@@ -230,9 +230,13 @@ public class GraphData {
             return false;
         }
         GraphData that = (GraphData) o;
-        return schemaVersion == that.schemaVersion && revision == that.revision
-                && Objects.equals(namespaceId, that.namespaceId) && Objects.equals(deploymentBinding, that.deploymentBinding)
-                && Objects.equals(graphId, that.graphId) && Objects.equals(contentHash, that.contentHash)
+        return schemaVersion == that.schemaVersion && revision == that.revision && sameContent(that);
+    }
+
+    private boolean sameContent(final GraphData that) {
+        final boolean sameIdentity = Objects.equals(namespaceId, that.namespaceId)
+                && Objects.equals(deploymentBinding, that.deploymentBinding) && Objects.equals(graphId, that.graphId);
+        return sameIdentity && Objects.equals(contentHash, that.contentHash)
                 && Objects.equals(entryNodeId, that.entryNodeId) && Objects.equals(nodes, that.nodes);
     }
 
